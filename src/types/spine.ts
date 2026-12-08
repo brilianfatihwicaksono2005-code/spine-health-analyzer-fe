@@ -84,10 +84,36 @@ export type PredictRequest = SpinopelvicFeatures;
 export type ClinicalFlags = Record<keyof SpinopelvicFeatures, string>;
 
 /** Response from POST /api/predict */
+export type PredictionSource = 'manual' | 'xray';
+
 export interface PredictResponse {
   prediction: string;
   probabilities: Record<string, number>;
   clinical_flags: ClinicalFlags;
+  history_id?: number | null;
+  created_at?: string | null;
+}
+
+// ── GET /api/predict/history ─────────────────────────────────
+
+export interface PredictionHistoryItem {
+  id: number;
+  source: PredictionSource | string;
+  pelvic_incidence: number;
+  pelvic_tilt: number;
+  lumbar_lordosis_angle: number;
+  sacral_slope: number;
+  pelvic_radius: number;
+  degree_spondylolisthesis: number;
+  prediction: string;
+  probabilities: Record<string, number>;
+  clinical_flags: ClinicalFlags;
+  created_at: string;
+}
+
+export interface PredictionHistoryResponse {
+  total: number;
+  items: PredictionHistoryItem[];
 }
 
 // ── POST /api/predict/batch ──────────────────────────────────
@@ -118,4 +144,4 @@ export interface ApiError {
 
 // ── Page / tab identifiers ───────────────────────────────────
 
-export type PageId = 'xray' | 'manual' | 'batch' | 'guide';
+export type PageId = 'xray' | 'manual' | 'batch' | 'history' | 'guide';

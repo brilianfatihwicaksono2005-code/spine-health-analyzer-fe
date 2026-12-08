@@ -3,6 +3,7 @@ import {
   LuScan,
   LuSlidersHorizontal,
   LuFileSpreadsheet,
+  LuHistory,
   LuBookOpen,
   LuMenu,
   LuX,
@@ -14,6 +15,7 @@ import type { PageId } from './types/spine';
 import XrayAnalyzerPage from './pages/XrayAnalyzerPage';
 import ManualSimulatorPage from './pages/ManualSimulatorPage';
 import BatchPage from './pages/BatchPage';
+import HistoryPage from './pages/HistoryPage';
 import GuidePage from './pages/GuidePage';
 
 interface NavItem {
@@ -23,10 +25,11 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'xray',   label: 'Radiographic Analysis', icon: LuScan },
-  { id: 'manual', label: 'Parameter Entry',       icon: LuSlidersHorizontal },
-  { id: 'batch',  label: 'Cohort Analysis',        icon: LuFileSpreadsheet },
-  { id: 'guide',  label: 'Clinical Reference',    icon: LuBookOpen },
+  { id: 'xray',    label: 'Radiographic Analysis', icon: LuScan },
+  { id: 'manual',  label: 'Parameter Entry',       icon: LuSlidersHorizontal },
+  { id: 'batch',   label: 'Cohort Analysis',       icon: LuFileSpreadsheet },
+  { id: 'history', label: 'Prediction History',    icon: LuHistory },
+  { id: 'guide',   label: 'Clinical Reference',    icon: LuBookOpen },
 ];
 
 export default function App() {
@@ -56,10 +59,11 @@ export default function App() {
 
   const renderPage = () => {
     switch (activePage) {
-      case 'xray':   return <XrayAnalyzerPage />;
-      case 'manual': return <ManualSimulatorPage />;
-      case 'batch':  return <BatchPage />;
-      case 'guide':  return <GuidePage />;
+      case 'xray':    return <XrayAnalyzerPage />;
+      case 'manual':  return <ManualSimulatorPage />;
+      case 'batch':   return <BatchPage />;
+      case 'history': return <HistoryPage />;
+      case 'guide':   return <GuidePage />;
     }
   };
 

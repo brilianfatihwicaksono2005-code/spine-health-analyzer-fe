@@ -4,6 +4,9 @@ import type {
   XrayProcessResponse,
   PredictRequest,
   PredictResponse,
+  PredictionSource,
+  PredictionHistoryItem,
+  PredictionHistoryResponse,
   BatchPredictResponse,
   BatchPredictRow,
   ClinicalFlags,
@@ -158,25 +161,114 @@ export async function processXray(file: File): Promise<XrayProcessResponse> {
   return handleResponse<XrayProcessResponse>(res);
 }
 
+const MOCK_HISTORY_KEY = 'spine_mock_prediction_history';
+
+function readMockHistory(): PredictionHistoryItem[] {
+  try {
+    const raw = localStorage.getItem(MOCK_HISTORY_KEY);
+    return raw ? (JSON.parse(raw) as PredictionHistoryItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeMockHistory(items: PredictionHistoryItem[]): void {
+  try {
+    localStorage.setItem(MOCK_HISTORY_KEY, JSON.stringify(items));
+  } catch {
+    // ignore storage errors in mock mode
+  }
+}
+
 export async function predictSingle(
   features: PredictRequest,
+  options: { save?: boolean; source?: PredictionSource } = {},
 ): Promise<PredictResponse> {
+  const save = options.save ?? true;
+  const source: PredictionSource = options.source ?? 'manual';
+
   if (USE_MOCK) {
     await delay(400);
     const { prediction, probabilities } = mockClassify(features);
-    return {
-      prediction,
-      probabilities,
-      clinical_flags: buildClinicalFlags(features),
-    };
+    const clinical_flags = buildClinicalFlags(features);
+    if (save) {
+      const existing = readMockHistory();
+      const nextId = existing.length > 0 ? Math.max(...existing.map((i) => i.id)) + 1 : 1;
+      const created_at = new Date().toISOString();
+      writeMockHistory([
+        {
+          id: nextId,
+          source,
+          ...features,
+          prediction,
+          probabilities,
+          clinical_flags,
+          created_at,
+        },
+        ...existing,
+      ]);
+      return { prediction, probabilities, clinical_flags, history_id: nextId, created_at };
+    }
+    return { prediction, probabilities, clinical_flags };
   }
 
-  const res = await fetch(`${API_BASE}/api/predict`, {
+  const params = new URLSearchParams({
+    save: String(save),
+    source,
+  });
+  const res = await fetch(`${API_BASE}/api/predict?${params.toString()}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(features),
   });
   return handleResponse<PredictResponse>(res);
+}
+
+export async function getPredictionHistory(
+  limit = 50,
+  offset = 0,
+): Promise<PredictionHistoryResponse> {
+  if (USE_MOCK) {
+    await delay(200);
+    const all = readMockHistory();
+    return {
+      total: all.length,
+      items: all.slice(offset, offset + limit),
+    };
+  }
+
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+  const res = await fetch(`${API_BASE}/api/predict/history?${params.toString()}`);
+  return handleResponse<PredictionHistoryResponse>(res);
+}
+
+export async function deletePredictionHistoryItem(id: number): Promise<void> {
+  if (USE_MOCK) {
+    await delay(150);
+    writeMockHistory(readMockHistory().filter((item) => item.id !== id));
+    return;
+  }
+
+  const res = await fetch(`${API_BASE}/api/predict/history/${id}`, {
+    method: 'DELETE',
+  });
+  await handleResponse<{ deleted: boolean }>(res);
+}
+
+export async function clearPredictionHistory(): Promise<void> {
+  if (USE_MOCK) {
+    await delay(150);
+    writeMockHistory([]);
+    return;
+  }
+
+  const res = await fetch(`${API_BASE}/api/predict/history`, {
+    method: 'DELETE',
+  });
+  await handleResponse<{ deleted_count: number }>(res);
 }
 
 export async function predictBatch(file: File): Promise<BatchPredictResponse> {

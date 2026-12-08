@@ -41,13 +41,13 @@ export default function ManualSimulatorPage() {
   const [result, setResult] = useState<PredictResponse | null>(null);
   const requestSequence = useRef(0);
 
-  const runPrediction = useCallback(async (values: SpinopelvicFeatures) => {
+  const runPrediction = useCallback(async (values: SpinopelvicFeatures, saveHistory: boolean) => {
     const sequence = ++requestSequence.current;
     setLoading(true);
     setError(null);
 
     try {
-      const response = await predictSingle(values);
+      const response = await predictSingle(values, { save: saveHistory, source: 'manual' });
       if (sequence === requestSequence.current) {
         setResult(response);
       }
@@ -67,7 +67,7 @@ export default function ManualSimulatorPage() {
     if (!instantPredict) return;
 
     const timeoutId = window.setTimeout(() => {
-      void runPrediction(features);
+      void runPrediction(features, false);
     }, 300);
 
     return () => window.clearTimeout(timeoutId);
@@ -100,7 +100,7 @@ export default function ManualSimulatorPage() {
           onFeatureChange={handleFeatureChange}
           onInstantPredictChange={setInstantPredict}
           onPreset={handlePreset}
-          onCalculate={() => void runPrediction(features)}
+          onCalculate={() => void runPrediction(features, true)}
         />
         <div className="lg:sticky lg:top-6">
           <ResultCard data={result} loading={loading} error={error} />

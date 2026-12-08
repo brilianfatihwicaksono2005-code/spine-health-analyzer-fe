@@ -105,7 +105,7 @@ export default function XrayAnalyzerPage() {
     setPredictionError(null);
     setPrediction(null);
     try {
-      const result = await predictSingle(features);
+      const result = await predictSingle(features, { save: true, source: 'xray' });
       if (requestId === predictionRequestRef.current) setPrediction(result);
     } catch (error) {
       if (requestId === predictionRequestRef.current) {
