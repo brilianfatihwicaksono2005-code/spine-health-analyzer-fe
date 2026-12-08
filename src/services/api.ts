@@ -10,7 +10,9 @@ import type {
   SpinopelvicFeatures,
 } from '../types/spine';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000';
+// Empty string uses same-origin `/api/*` (proxied by Nginx in VPS production and Vite proxy in dev).
+// Set VITE_API_BASE_URL explicitly only when connecting directly to a standalone backend origin.
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 
 // Helpers
@@ -104,28 +106,47 @@ export async function checkHealth(): Promise<HealthResponse> {
   return handleResponse<HealthResponse>(res);
 }
 
+// Standard images (PNG/JPG/...) are decoded in the browser; only DICOM needs the backend.
+// This also avoids the serverless 4.5 MB request/response limit for regular images.
+function processImageLocally(file: File): Promise<XrayProcessResponse> {
+  return new Promise<XrayProcessResponse>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        resolve({
+          image_base64: reader.result as string,
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+          pixel_spacing_mm: 0.5,
+          is_dicom: false,
+        });
+      };
+      img.onerror = () => reject(new Error('Failed to load image'));
+      img.src = reader.result as string;
+    };
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+const BROWSER_IMAGE_EXT = /\.(png|jpe?g|webp|bmp)$/i;
+const MAX_SERVER_UPLOAD_BYTES = 20 * 1024 * 1024;
+
 export async function processXray(file: File): Promise<XrayProcessResponse> {
   if (USE_MOCK) {
     await delay(400);
-    return new Promise<XrayProcessResponse>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          resolve({
-            image_base64: reader.result as string,
-            width: img.naturalWidth,
-            height: img.naturalHeight,
-            pixel_spacing_mm: 0.5,
-            is_dicom: false,
-          });
-        };
-        img.onerror = () => reject(new Error('Failed to load image'));
-        img.src = reader.result as string;
-      };
-      reader.onerror = () => reject(new Error('Failed to read file'));
-      reader.readAsDataURL(file);
-    });
+    return processImageLocally(file);
+  }
+
+  if (BROWSER_IMAGE_EXT.test(file.name)) {
+    return processImageLocally(file);
+  }
+
+  if (file.size > MAX_SERVER_UPLOAD_BYTES) {
+    throw new Error(
+      'File DICOM terlalu besar (maks 20 MB untuk server). Gunakan file yang lebih kecil atau ekspor ke PNG/JPG.',
+    );
   }
 
   const form = new FormData();
